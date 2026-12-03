@@ -15,7 +15,12 @@ import { money } from '../lib/format';
 import { setSharePaid } from '../lib/cloud';
 import { getGroup, migrateLegacyPayments, pullSharedPaid, updateSettlementSummary } from '../lib/groups';
 import { goBack } from '../lib/navigation';
-import { setGroupSettlementSetup, setSettlementSummarySession, type SettlementPerson } from '../lib/receiptSession';
+import {
+  setGroupSettlementSetup,
+  setSettlementSummarySession,
+  type SettlementPerson,
+  type SettlementSummarySession,
+} from '../lib/receiptSession';
 import { useColors, type Colors } from '../lib/theme';
 import { useT, localeTag } from '../lib/i18n';
 
@@ -24,6 +29,7 @@ const SNACKBAR_MS = 6000;
 
 type Toast = { message: string; onUndo?: () => void };
 type RemindTarget = { section: BillSection; friend: BillFriend };
+type RemindEntry = { title: string; session: SettlementSummarySession };
 
 function formatBillDate(timestamp: number) {
   const date = new Date(timestamp);
@@ -45,9 +51,33 @@ export default function GroupBalancesScreen() {
   const [memberIds, setMemberIds] = useState<string[]>([]);
   const [billPeople, setBillPeople] = useState<Record<string, SettlementPerson[]>>({});
   const [toast, setToast] = useState<Toast | null>(null);
-  const [remindQueue, setRemindQueue] = useState<RemindTarget[]>([]);
+  const [remindQueue, setRemindQueue] = useState<RemindEntry[]>([]);
   const remindFor = remindQueue[0] ?? null;
-  const setRemindFor = (target: RemindTarget) => setRemindQueue([target]);
+  const setRemindFor = ({ section, friend }: RemindTarget) => {
+    if (!section.payer) return;
+    setRemindQueue([
+      {
+        title: section.name,
+        session: reminderSessionFor({
+          fromId: friend.id,
+          fromName: friend.name,
+          toId: section.payer.id,
+          toName: section.payer.name,
+          amount: friend.amount,
+        }),
+      },
+    ]);
+  };
+  const remindAll = () => {
+    const sectionIds = new Set(unpaidTargets.map((target) => target.section.id));
+    const stored = (groupId ? getGroup(groupId)?.settlements : undefined) ?? [];
+    setRemindQueue(
+      openSections.flatMap((section) => {
+        const bill = stored.find((item) => item.id === section.id);
+        return sectionIds.has(section.id) && bill ? [{ title: section.name, session: bill.summary }] : [];
+      }),
+    );
+  };
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((next: Toast) => {
@@ -209,14 +239,24 @@ export default function GroupBalancesScreen() {
           <Text style={styles.markPaidText}>{t('Mark paid')}</Text>
         </Pressable>
       ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('Remind {name} to pay {payer}', { name: friend.name, payer: section.payer?.name ?? '' })}
-          onPress={() => setRemindFor({ section, friend })}
-          style={({ pressed }) => [styles.remindButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.remindText}>{t('Remind')}</Text>
-        </Pressable>
+        <View style={styles.friendActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Remind {name} to pay {payer}', { name: friend.name, payer: section.payer?.name ?? '' })}
+            onPress={() => setRemindFor({ section, friend })}
+            style={({ pressed }) => [styles.remindButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.remindText}>{t('Remind')}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Mark {name} as paid', { name: friend.name })}
+            onPress={() => togglePaid(section, friend)}
+            style={({ pressed }) => [styles.markPaidButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.markPaidText}>{t('Mark paid')}</Text>
+          </Pressable>
+        </View>
       )}
     </View>
   );
@@ -261,7 +301,7 @@ export default function GroupBalancesScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t("Remind everyone who hasn't paid")}
-                    onPress={() => setRemindQueue(unpaidTargets)}
+                    onPress={remindAll}
                     style={({ pressed }) => [styles.remindAll, pressed && styles.pressed]}
                   >
                     <Ionicons name="notifications-outline" size={20} color={PURPLE_DARK} />
@@ -402,18 +442,13 @@ export default function GroupBalancesScreen() {
           ))}
         </ScrollView>
 
-        {remindFor && remindFor.section.payer && (
+        {remindFor && (
           <ShareBillModal
+            key={remindQueue.length}
             remindOnly
             visible
-            title={remindFor.section.name}
-            session={reminderSessionFor({
-              fromId: remindFor.friend.id,
-              fromName: remindFor.friend.name,
-              toId: remindFor.section.payer.id,
-              toName: remindFor.section.payer.name,
-              amount: remindFor.friend.amount,
-            })}
+            title={remindFor.title}
+            session={remindFor.session}
             onClose={() => setRemindQueue((prev) => prev.slice(1))}
           />
         )}
@@ -450,6 +485,7 @@ const makeStyles = ({ PURPLE_DARK, PURPLE, ON_PURPLE, INK, MUTED, BORDER, TRACK,
   summaryAmount: { fontSize: 36, fontWeight: '800', color: ON_PURPLE, letterSpacing: -1 },
   summarySub: { fontSize: 14, color: ON_PURPLE },
   summaryEmpty: { flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '700', color: ON_PURPLE },
+  friendActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   remindAll: { height: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, borderRadius: 18, backgroundColor: SURFACE },
   remindAllText: { fontSize: 16, fontWeight: '800', color: PURPLE_DARK },
   sectionLabel: { fontSize: 14, fontWeight: '800', color: MUTED, letterSpacing: 0.4, marginTop: 6 },

@@ -48,6 +48,7 @@ export default function GroupsScreen() {
   const [search, setSearch] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [groupName, setGroupName] = useState('');
 
@@ -75,8 +76,15 @@ export default function GroupsScreen() {
   };
 
   const removeGroup = (groupId: string) => {
-    deleteGroup(groupId);
-    setGroups(getGroups());
+    setDeleteTargetId(groupId);
+  };
+
+  const confirmRemoveGroup = () => {
+    if (deleteTargetId) {
+      deleteGroup(deleteTargetId);
+      setGroups(getGroups());
+    }
+    setDeleteTargetId(null);
   };
 
   const createSettlement = (group: Group) => {
@@ -320,6 +328,28 @@ export default function GroupsScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Modal
+        visible={deleteTargetId !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDeleteTargetId(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard} accessibilityViewIsModal>
+            <Text style={styles.modalTitle}>{t('Delete group')}</Text>
+            <Text style={styles.modalMessage}>{t('Are you sure you want to delete this group?')}</Text>
+            <View style={styles.modalActions}>
+              <Pressable accessibilityRole="button" style={styles.modalCancel} onPress={() => setDeleteTargetId(null)}>
+                <Text style={styles.modalCancelText}>{t('Cancel')}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" style={styles.modalSave} onPress={confirmRemoveGroup}>
+                <Text style={styles.modalSaveText}>{t('Confirm')}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -366,6 +396,7 @@ const makeStyles = ({ PURPLE_DARK, PURPLE_TINT, PURPLE, ON_PURPLE, INK, MUTED, B
   modalOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: OVERLAY },
   modalCard: { width: '100%', maxWidth: 400, borderRadius: 28, padding: 24, backgroundColor: SURFACE },
   modalTitle: { fontSize: 22, fontWeight: '800', color: INK, marginBottom: 20 },
+  modalMessage: { fontSize: 17, color: MUTED, lineHeight: 24 },
   modalInput: { borderWidth: 1, borderColor: BORDER, backgroundColor: PANEL, borderRadius: 16, padding: 14, fontSize: 17, color: INK },
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, marginTop: 20 },
   modalCancel: { paddingHorizontal: 18, paddingVertical: 13, borderRadius: 14, backgroundColor: PURPLE_TINT },

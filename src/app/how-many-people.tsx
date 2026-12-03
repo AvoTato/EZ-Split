@@ -79,7 +79,12 @@ export default function HowManyPeopleScreen() {
 
   const handleContinue = () => {
     const setup = getGroupSettlementSetup();
-    if (isGroup && setup) setGroupSettlementSetup({ ...setup, members: people });
+    if (isGroup && setup) {
+      setGroupSettlementSetup({
+        ...setup,
+        members: people.map((person) => ({ ...person, name: person.name.trim() })),
+      });
+    }
     if (mode === 'separate') {
       if (!isGroup) {
         setSplitSetup({
@@ -177,7 +182,7 @@ export default function HowManyPeopleScreen() {
                 onChangeText={(value) => setNameAt(index, value)}
                 placeholder={t('Person {n}', { n: index + 1 })}
                 placeholderTextColor={MUTED}
-                editable={!isGroup}
+                editable={!isGroup || person.id.startsWith('n')}
                 autoCapitalize="words"
                 returnKeyType="done"
               />
@@ -195,16 +200,14 @@ export default function HowManyPeopleScreen() {
             </View>
           ))}
 
-          {!isGroup && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={addPerson}
-              style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
-            >
-              <Ionicons name="add" size={26} color={PURPLE_DARK} />
-              <Text style={styles.addButtonText}>{t('Add a member')}</Text>
-            </Pressable>
-          )}
+          <Pressable
+            accessibilityRole="button"
+            onPress={addPerson}
+            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+          >
+            <Ionicons name="add" size={26} color={PURPLE_DARK} />
+            <Text style={styles.addButtonText}>{t('Add a member')}</Text>
+          </Pressable>
         </ScrollView>
 
         <View style={styles.footer}>
