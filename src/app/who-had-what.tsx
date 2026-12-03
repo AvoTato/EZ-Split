@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ import {
   getGroupSettlementSetup,
   getParsedReceipt,
   getSplitSetup,
+  getWhoHadWhatSession,
   setWhoHadWhatSession,
   type ItemAssignment,
   type Person,
@@ -66,7 +67,6 @@ export default function WhoHadWhatScreen() {
   const [assignments, setAssignments] = useState<ItemAssignment[]>([]);
   const [expandedPersonId, setExpandedPersonId] = useState<string | null>(null);
   const [view, setView] = useState<View_>('dish');
-  const nextPersonId = useRef(1);
   const isGroup = Boolean(getGroupSettlementSetup());
 
   useEffect(() => {
@@ -78,16 +78,26 @@ export default function WhoHadWhatScreen() {
     const groupMembers = getGroupSettlementSetup()?.members ?? [];
     if (groupMembers.length > 0) {
       setPeople((prev) => (prev.length === 0 ? groupMembers : prev));
-      nextPersonId.current = groupMembers.length + 1;
     } else {
       const carried = getSplitSetup()?.people ?? [];
       if (carried.length > 0) {
         setPeople((prev) => (prev.length === 0 ? carried : prev));
-        nextPersonId.current = carried.length + 1;
       }
     }
     setReceipt(stored);
   }, [router]);
+
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      const session = getWhoHadWhatSession();
+      if (session) setAssignments(session.assignments);
+    }, []),
+  );
 
   if (!receipt) return null;
 
@@ -100,18 +110,6 @@ export default function WhoHadWhatScreen() {
 
   const assignedPeopleCount = (itemIndex: number) =>
     assignments.filter((a) => a.itemIndex === itemIndex && a.shares > 0).length;
-
-  const addPerson = () => {
-    const taken = new Set(people.map((p) => p.id));
-    let id = `p${nextPersonId.current}`;
-    while (taken.has(id)) {
-      nextPersonId.current += 1;
-      id = `p${nextPersonId.current}`;
-    }
-    nextPersonId.current += 1;
-    setPeople((prev) => [...prev, { id, name: '' }]);
-    if (view === 'person') setExpandedPersonId(id);
-  };
 
   const updatePersonName = (personId: string, name: string) =>
     setPeople((prev) => prev.map((p) => (p.id === personId ? { ...p, name } : p)));
@@ -338,14 +336,6 @@ export default function WhoHadWhatScreen() {
         </ScrollView>
 
         <View style={styles.footer}>
-          <Pressable
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.personButton, pressed && styles.pressed]}
-            onPress={addPerson}
-          >
-            <Ionicons name="add" size={24} color={PURPLE_DARK} />
-            <Text style={styles.personButtonText}>{t('Person')}</Text>
-          </Pressable>
           <Pressable
             accessibilityRole="button"
             style={({ pressed }) => [
@@ -664,25 +654,8 @@ const makeStyles = ({ PURPLE_DARK, PURPLE_TINT, PURPLE, ON_PURPLE, INK, MUTED, B
     borderTopWidth: 1,
     borderTopColor: BORDER,
   },
-  personButton: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 8,
-    borderRadius: 18,
-    borderWidth: 2,
-    borderColor: PURPLE,
-    backgroundColor: SURFACE,
-    paddingVertical: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  personButtonText: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: PURPLE_DARK,
-  },
   nextButton: {
-    flex: 1.6,
+    flex: 1,
     borderRadius: 18,
     backgroundColor: PURPLE,
     paddingVertical: 20,

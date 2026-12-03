@@ -277,25 +277,36 @@ export default function ShareBillModal({ visible, onClose, session, title, remin
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.sheetContent}
             >
-              {remindOnly ? (
-                <Text style={styles.remindTitle}>{t('Remind')}</Text>
-              ) : (
-                <View style={styles.modeSwitch}>
-                  {(['share', 'remind'] as const).map((value) => (
-                    <Pressable
-                      key={value}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: mode === value }}
-                      onPress={() => setMode(value)}
-                      style={[styles.modeOption, mode === value && styles.modeOptionActive]}
-                    >
-                      <Text style={[styles.modeText, mode === value && styles.modeTextActive]}>
-                        {value === 'share' ? t('Share Bill') : t('Remind')}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
+              <View style={styles.header}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('Go back')}
+                  onPress={close}
+                  hitSlop={12}
+                  style={styles.backButton}
+                >
+                  <Ionicons name="chevron-back" size={26} color={PURPLE_DARK} />
+                </Pressable>
+                {remindOnly ? (
+                  <Text style={styles.remindTitle}>{t('Remind')}</Text>
+                ) : (
+                  <View style={styles.modeSwitch}>
+                    {(['share', 'remind'] as const).map((value) => (
+                      <Pressable
+                        key={value}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: mode === value }}
+                        onPress={() => setMode(value)}
+                        style={[styles.modeOption, mode === value && styles.modeOptionActive]}
+                      >
+                        <Text style={[styles.modeText, mode === value && styles.modeTextActive]}>
+                          {value === 'share' ? t('Share Bill') : t('Remind')}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
+              </View>
 
               {mode === 'share' ? (
                 <>
@@ -455,6 +466,18 @@ const makeStyles = ({ PURPLE_DARK, PURPLE_TINT, PURPLE, INK, MUTED, BORDER, PANE
     paddingTop: 20,
     paddingBottom: 24,
     paddingHorizontal: 24,
+  },
+  header: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  backButton: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    zIndex: 1,
   },
   remindTitle: {
     fontSize: 18,

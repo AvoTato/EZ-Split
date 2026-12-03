@@ -12,6 +12,7 @@ import {
   getParsedReceipt,
   getWhoHadWhatSession,
   setSettlementSummarySession,
+  setWhoHadWhatSession,
   type ItemAssignment,
   type Person,
 } from '../lib/receiptSession';
@@ -50,6 +51,10 @@ export default function ItemQuantitiesScreen() {
     setPeople(storedSession.people);
     setAssignments(storedSession.assignments);
   }, [router]);
+
+  useEffect(() => {
+    if (people) setWhoHadWhatSession({ people, assignments });
+  }, [people, assignments]);
 
   if (!receipt || !people) return null;
 
